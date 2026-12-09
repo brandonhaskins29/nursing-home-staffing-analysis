@@ -49,3 +49,81 @@ SELECT COUNT(*) AS facilities,
 FROM facility_summary;
 
 select * from facility_summary;
+
+DROP TABLE IF EXISTS state_summary;
+
+CREATE TABLE state_summary AS
+WITH f AS (
+    SELECT state, residents, reported_hprd, expected_hprd
+    FROM facility_summary
+    WHERE reported_hprd IS NOT NULL
+      AND expected_hprd IS NOT NULL
+      AND residents IS NOT NULL
+),
+g AS (
+    SELECT state,
+           COUNT(*) AS facilities,
+           SUM(reported_hprd * residents) / SUM(residents) AS reported_hprd,
+           SUM(expected_hprd * residents) / SUM(residents) AS expected_hprd,
+           100.0 * SUM(reported_hprd < expected_hprd) / COUNT(*) AS pct_facilities_below
+    FROM f
+    GROUP BY state
+),
+w AS (
+    SELECT state,
+        SUM(CASE WHEN weekday_num IN ('0','6') THEN total_nurse_hrs END)
+          / SUM(CASE WHEN weekday_num IN ('0','6') THEN census END) AS weekend_hprd,
+        SUM(CASE WHEN weekday_num NOT IN ('0','6') THEN total_nurse_hrs END)
+          / SUM(CASE WHEN weekday_num NOT IN ('0','6') THEN census END) AS weekday_hprd
+    FROM clean_pbj
+    GROUP BY state
+)
+SELECT g.state,
+       g.facilities,
+       ROUND(g.reported_hprd, 2) AS reported_hprd,
+       ROUND(g.expected_hprd, 2) AS expected_hprd,
+       ROUND(g.reported_hprd - g.expected_hprd, 2) AS gap_hprd,
+       ROUND(g.pct_facilities_below, 1) AS pct_facilities_below,
+       ROUND(w.weekday_hprd, 2) AS weekday_hprd,
+       ROUND(w.weekend_hprd, 2) AS weekend_hprd,
+       ROUND(100.0 * (w.weekday_hprd - w.weekend_hprd) / w.weekday_hprd, 1) AS weekend_drop_pct
+FROM g
+ JOIN w ON w.state = g.state;
+
+DROP TABLE IF EXISTS state_weekday;
+
+CREATE TABLE state_weekday AS
+SELECT state,
+       CAST(weekday_num AS INTEGER) AS weekday_num,
+       CASE weekday_num
+            WHEN '0' THEN 'Sunday'   WHEN '1' THEN 'Monday'
+            WHEN '2' THEN 'Tuesday'  WHEN '3' THEN 'Wednesday'
+            WHEN '4' THEN 'Thursday' WHEN '5' THEN 'Friday'
+            WHEN '6' THEN 'Saturday'
+       END AS weekday_name,
+       ROUND(SUM(total_nurse_hrs) / SUM(census), 2) AS hprd
+FROM clean_pbj
+GROUP BY state, weekday_num;
+
+DROP TABLE IF EXISTS national_weekday;
+
+CREATE TABLE national_weekday AS
+SELECT CAST(weekday_num AS INTEGER) AS weekday_num,
+       CASE weekday_num
+            WHEN '0' THEN 'Sunday'   WHEN '1' THEN 'Monday'
+            WHEN '2' THEN 'Tuesday'  WHEN '3' THEN 'Wednesday'
+            WHEN '4' THEN 'Thursday' WHEN '5' THEN 'Friday'
+            WHEN '6' THEN 'Saturday'
+       END AS weekday_name,
+       ROUND(SUM(total_nurse_hrs) / SUM(census), 2) AS hprd
+FROM clean_pbj
+GROUP BY weekday_num;
+
+SELECT (SELECT COUNT(*) FROM state_summary)     AS state_summary_rows,
+       (SELECT COUNT(*) FROM state_weekday)     AS state_weekday_rows,
+       (SELECT COUNT(*) FROM national_weekday)  AS national_rows;
+
+SELECT * FROM state_summary WHERE weekend_hprd IS NULL;
+
+
+

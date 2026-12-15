@@ -34,7 +34,8 @@ i AS (
              THEN "Total nursing staff turnover" END AS turnover_pct
     FROM raw_provider_info
 )
-SELECT i.*,
+SELECT ROW_NUMBER() OVER (ORDER BY i.ccn) AS facility_id,
+       i.*,
        ROUND(i.reported_hprd - i.expected_hprd, 2) AS gap_hprd,
        ROUND(p.weekday_hprd, 2) AS weekday_hprd,
        ROUND(p.weekend_hprd, 2) AS weekend_hprd,
@@ -126,4 +127,29 @@ SELECT (SELECT COUNT(*) FROM state_summary)     AS state_summary_rows,
 SELECT * FROM state_summary WHERE weekend_hprd IS NULL;
 
 
+SELECT COUNT(*) AS facilities,
+       COUNT(DISTINCT facility_id) AS distinct_ids,
+       MIN(facility_id) AS first_id,
+       MAX(facility_id) AS last_id
+FROM facility_summary;
+
+DROP TABLE IF EXISTS ownership_summary;
+
+CREATE TABLE ownership_summary AS
+SELECT ownership,
+       COUNT(*) AS facilities,
+       ROUND(SUM(reported_hprd * residents) / SUM(residents), 2) AS reported_hprd,
+       ROUND(SUM(expected_hprd * residents) / SUM(residents), 2) AS expected_hprd,
+       ROUND((SUM(reported_hprd * residents) - SUM(expected_hprd * residents)) / SUM(residents), 2) AS gap_hprd,
+       ROUND(100.0 * SUM(reported_hprd < expected_hprd) / COUNT(*), 1) AS pct_facilities_below,
+       ROUND(AVG(turnover_pct), 1) AS avg_turnover_pct,
+       COUNT(turnover_pct) AS facilities_with_turnover
+FROM facility_summary
+WHERE ownership IS NOT NULL
+  AND reported_hprd IS NOT NULL
+  AND expected_hprd IS NOT NULL
+  AND residents IS NOT NULL
+GROUP BY ownership;
+
+SELECT * FROM ownership_summary;
 

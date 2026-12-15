@@ -112,5 +112,25 @@ ORDER BY reported_hprd;
 
 
 
+SELECT provider_name, state, residents, reported_hprd, expected_hprd, gap_hprd
+FROM facility_summary
+WHERE gap_hprd IS NOT NULL
+ORDER BY ABS(gap_hprd) DESC
+LIMIT 10;
+
+WITH base AS (
+    SELECT state, residents, gap_hprd
+    FROM facility_summary
+    WHERE gap_hprd IS NOT NULL AND residents IS NOT NULL
+)
+SELECT state,
+       SUM(CASE WHEN ABS(gap_hprd) > 5 THEN 1 ELSE 0 END) AS n_extreme,
+       ROUND(SUM(gap_hprd * residents) / SUM(residents), 2) AS gap_all,
+       ROUND(SUM(CASE WHEN ABS(gap_hprd) <= 5 THEN gap_hprd * residents END)
+           / SUM(CASE WHEN ABS(gap_hprd) <= 5 THEN residents END), 2) AS gap_without
+FROM base
+GROUP BY state
+HAVING n_extreme > 0
+ORDER BY ABS(gap_all - gap_without) DESC;
 
 

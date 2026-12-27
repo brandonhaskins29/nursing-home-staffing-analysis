@@ -1,25 +1,57 @@
-select weekday_num,
-round(sum(total_nurse_hrs) / sum(census), 2) as hours_per_resident_day
-from clean_pbj
-group by weekday_num
-order by weekday_num;
+-- 03_analysis.sql
+-- Answers the three project questions and runs a robustness check.
+-- Reads clean_pbj (built by 02_cleaning.sql) and, for the last two queries, facility_summary
+-- (built by 04_dashboard_data.sql, so run that script before the robustness checks at the bottom).
 
+-- ===== Day of week: which day is least staffed? (question 2) =====
 
-with d as(
-select state, weekday_num,
-	Sum(total_nurse_hrs) / Sum (census) as hprd
-	from clean_pbj cp group by state, weekday_num
-	),
-	r as(
-	select *, row_number() over (partition by State Order by hprd) as rk 
-	from d 
-	)
-	select state, weekday_num as lowest_day, round(hprd,2) as hprd
-	from r
-	where rk = 1
-	order by hprd;
+-- National nurse hours per resident per day by weekday (0 = Sunday ... 6 = Saturday).
+-- Sums hours and census first, so large facilities weigh more than small ones.
+-- Result: Sun 3.30, Mon 3.89, Tue 3.99, Wed 3.99, Thu 3.95, Fri 3.86, Sat 3.35.
+SELECT weekday_num,
+       ROUND(SUM(total_nurse_hrs) / SUM(census), 2) AS hours_per_resident_day
+FROM clean_pbj
+GROUP BY weekday_num
+ORDER BY weekday_num;
 
+-- Lowest-staffed weekday in each state. ROW_NUMBER ranks the 7 days within each state from lowest
+-- to highest hours per resident, and the final WHERE keeps rank 1.
+-- Result: 52 rows (50 states, DC, PR). Lowest Sundays: PR 2.76, IL 2.91, TX 2.91.
+WITH d AS (
+    SELECT state, weekday_num,
+           SUM(total_nurse_hrs) / SUM(census) AS hprd
+    FROM clean_pbj
+    GROUP BY state, weekday_num
+),
+r AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY state ORDER BY hprd) AS rk
+    FROM d
+)
+SELECT state, weekday_num AS lowest_day, ROUND(hprd, 2) AS hprd
+FROM r
+WHERE rk = 1
+ORDER BY hprd;
 
+-- How many states have each weekday as their lowest day?
+-- Result: Sunday (weekday 0) is the lowest day in all 52 states and territories (50 states, DC, PR).
+WITH d AS (
+    SELECT state, weekday_num,
+           SUM(total_nurse_hrs) / SUM(census) AS hprd
+    FROM clean_pbj
+    GROUP BY state, weekday_num
+),
+r AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY state ORDER BY hprd) AS rk
+    FROM d
+)
+SELECT weekday_num, COUNT(*) AS states
+FROM r
+WHERE rk = 1
+GROUP BY weekday_num;
+
+-- Weekend drop by state: weekend (Sat + Sun) vs. weekday (Mon-Fri) hours per resident, as a % drop.
+-- A CASE inside SUM adds up only the matching days. weekday_num is TEXT, so it is compared as '0' and '6'.
+-- Result: 52 rows. Largest drops: PR 22.2%, MS 21.3%, AL 21.1%, AR 19.6%, LA 19.6%, SD 19.2%.
 WITH s AS (
     SELECT state,
         SUM(CASE WHEN weekday_num IN ('0','6') THEN total_nurse_hrs END)
@@ -36,8 +68,11 @@ SELECT state,
 FROM s
 ORDER BY pct_drop DESC;
 
+-- ===== State staffing gap: actual vs. expected hours (question 1) =====
 
-
+-- Preview the staffing columns in Provider Information (reported vs. CMS case-mix expected hours).
+-- Result: both columns sit side by side; Processing Date is 2026-08-01 on every row, so these figures
+-- come from the Aug 2026 snapshot, not from the 2025 PBJ data.
 SELECT "CMS Certification Number (CCN)" AS ccn,
        State,
        "Reported Total Nurse Staffing Hours per Resident per Day" AS reported_hprd,
@@ -46,15 +81,20 @@ SELECT "CMS Certification Number (CCN)" AS ccn,
 FROM raw_provider_info
 LIMIT 10;
 
-
+-- How are the staffing values stored? typeof() shows real numbers vs. text. Blank cells arrive as empty
+-- text, not NULL, so IS NULL would miss them.
+-- Result: 14,288 facilities have numbers in both columns; 402 are blank text (no reported hours).
 SELECT typeof("Reported Total Nurse Staffing Hours per Resident per Day") AS reported_type,
        typeof("Case-Mix Total Nurse Staffing Hours per Resident per Day") AS expected_type,
        COUNT(*) AS facilities
 FROM raw_provider_info
 GROUP BY 1, 2;
 
-
-
+-- State gap = reported minus expected hours per resident per day, weighted by residents
+-- (hours per resident x residents = total hours, then divided by total residents).
+-- pct_facilities_below = share of a state's facilities staffing below their own expected level.
+-- Result: 53 rows (includes Guam, 1 facility, which the dashboard excludes). Largest shortfalls:
+-- IL -1.42 (81.3% of facilities below), IN -0.54, OH -0.54, TX -0.50 (80.5% below), WV -0.50.
 WITH f AS (
     SELECT State AS state,
            "Average Number of Residents per Day" AS residents,
@@ -75,13 +115,21 @@ FROM f
 GROUP BY state
 ORDER BY gap_hprd;
 
+-- ===== Ownership: staffing and turnover by ownership type (question 3) =====
 
-
+-- What ownership labels exist? Result: 13 labels, all starting with 'For profit', 'Non profit' or
+-- 'Government', so LIKE patterns can fold them into three groups (10,877 / 2,868 / 945 facilities = 14,690).
 SELECT "Ownership Type", COUNT(*) AS facilities
 FROM raw_provider_info
 GROUP BY 1
 ORDER BY 2 DESC;
 
+-- Staffing gap and turnover by ownership group. The CASE folds the 13 labels into 3 groups.
+-- Turnover is a simple average over facilities that have a turnover figure (the staffing columns
+-- are weighted by residents).
+-- Result: For-profit 10,643 facilities, reported 3.62 vs. expected 3.93 (gap -0.31, 63.3% below, turnover 47.1%);
+-- Government 893, 4.18 vs. 3.61 (+0.57, 36.3%, 44.0%); Non-profit 2,752, 4.21 vs. 3.67 (+0.54, 20.0%, 41.1%).
+-- Turnover is available for 10,025 / 806 / 2,566 facilities respectively.
 WITH f AS (
     SELECT
         CASE
@@ -110,14 +158,21 @@ FROM f
 GROUP BY ownership
 ORDER BY reported_hprd;
 
+-- ===== Robustness check: extreme-gap facilities (needs facility_summary from 04_dashboard_data.sql) =====
 
-
+-- Which facilities have the largest gaps in either direction? Result: all ten report staffing far ABOVE
+-- expected (+6.9 to +13.1 hours per resident), led by Yakima Valley School (WA) at +13.09. Six have fewer
+-- than 10 residents, and by name several look like specialty or hospital-based units.
 SELECT provider_name, state, residents, reported_hprd, expected_hprd, gap_hprd
 FROM facility_summary
 WHERE gap_hprd IS NOT NULL
 ORDER BY ABS(gap_hprd) DESC
 LIMIT 10;
 
+-- Do those extreme facilities move any state's gap? Compares each state's gap with and without facilities
+-- more than 5 hours from expected. The 5-hour cutoff is a test, not a cleaning rule; the facilities stay in.
+-- Result: 22 states have at least one. Alaska moves most (2.14 to 1.86, a 0.28 change), DE and WA by 0.11,
+-- SD and NC by 0.05, all others by 0.02 or less. IL, IN, OH and TX are unaffected.
 WITH base AS (
     SELECT state, residents, gap_hprd
     FROM facility_summary
@@ -132,5 +187,3 @@ FROM base
 GROUP BY state
 HAVING n_extreme > 0
 ORDER BY ABS(gap_all - gap_without) DESC;
-
-

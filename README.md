@@ -1,6 +1,6 @@
 # Nursing Home Staffing in the U.S., 2025
 
-An end-to-end analysis of nursing home staffing using public CMS data. SQL (SQLite, via DBeaver) handles the cleaning and analysis, and Tableau Public presents the results.
+An end-to-end analysis of nursing home staffing using public data from the Centers for Medicare & Medicaid Services (CMS). SQL (SQLite, via DBeaver) handles the cleaning and analysis, and Tableau Public presents the results.
 
 **Live dashboard:** [Nursing Home Staffing 2025 on Tableau Public](https://public.tableau.com/app/profile/brandon.haskins/viz/NursingHomeStaffing2025/NursingHomeStaffing2025Dashboard)
 
@@ -30,11 +30,13 @@ An end-to-end analysis of nursing home staffing using public CMS data. SQL (SQLi
 
 ### For-profit homes are the only ownership group below expected staffing on average
 
-| Ownership | Facilities | Reported hrs | Expected hrs | Gap | % below expected | Avg. turnover |
+| Ownership | Facilities | Reported hrs | Expected hrs | Gap | % of facilities below expected | Avg. turnover |
 |---|---|---|---|---|---|---|
 | For-profit | 10,643 | 3.62 | 3.93 | **-0.31** | 63.3% | 47.1% |
 | Government | 893 | 4.18 | 3.61 | +0.57 | 36.3% | 44.0% |
 | Non-profit | 2,752 | 4.21 | 3.67 | +0.54 | 20.0% | 41.1% |
+
+**How to read the table:** the gap is the group's resident-weighted average (reported minus expected hours). "% of facilities below expected" counts each facility once. A group can be above expected on average while some of its facilities fall below, as in non-profit homes, where the average gap is +0.54 hours but 20.0% of facilities are still below expected.
 
 On reported hours alone (no benchmark), for-profit homes are also lowest. These are descriptive differences: the groups differ in size, location and residents' needs, and this analysis does not show that ownership causes them.
 
@@ -42,7 +44,7 @@ On reported hours alone (no benchmark), for-profit homes are also lowest. These 
 
 | Dataset | Source | Used for |
 |---|---|---|
-| Payroll-Based Journal (PBJ) Daily Nurse Staffing, Q1-Q4 2025 | [data.cms.gov](https://data.cms.gov) | Daily staffing hours and resident census per facility (about 5.3 million rows) |
+| Payroll-Based Journal (PBJ) Daily Nurse Staffing, Q1-Q4 2025 | [data.cms.gov](https://data.cms.gov) | Daily staffing hours and resident census per facility, submitted by nursing homes from payroll records (about 5.3 million rows) |
 | Provider Information (Aug 2026 snapshot) | [data.cms.gov/provider-data/dataset/4pq5-n9py](https://data.cms.gov/provider-data/dataset/4pq5-n9py) | Ownership type, location, expected (case-mix) hours, reported hours, turnover |
 
 The two are joined on the CMS Certification Number (`PROVNUM` in PBJ, `CMS Certification Number (CCN)` in Provider Information).

@@ -18,7 +18,7 @@ An end-to-end analysis of nursing home staffing using public data from the Cente
 
 - Nationally, staffing is lowest on **Sunday (3.30 nurse hours per resident per day)** and **Saturday (3.35)**. Monday to Friday runs 3.86 to 3.99, so weekends average roughly 0.6 hours less per resident than weekdays.
 - Sunday is the lowest-staffed day in every one of the 52 states and territories in the data (50 states, DC and Puerto Rico).
-- The weekend drop is largest in Puerto Rico (22.2%), Mississippi (21.3%), Alabama (21.1%), Arkansas and Louisiana (19.6% each).
+- The weekend drop ranges from 12.0% (Florida) to 22.2% (Puerto Rico) across the 52 states and territories. The largest drops are in Puerto Rico, Mississippi (21.3%), Alabama (21.1%), Arkansas and Louisiana (19.6% each); the smallest are in Florida, California (12.3%) and Maine (12.6%).
 
 ### Some states fall well short of expected staffing
 
@@ -26,7 +26,7 @@ An end-to-end analysis of nursing home staffing using public data from the Cente
 
 - **Illinois** has the largest shortfall: 3.27 reported hours against 4.69 expected (-1.42), with 81.3% of its facilities below expected.
 - Indiana (-0.54), Ohio (-0.54), Texas (-0.50) and West Virginia (-0.50) follow. In Texas, 80.5% of facilities are below expected.
-- Illinois also has the highest expected figure of the states I checked, so part of its gap reflects a high benchmark and not only low staffing. The dashboard shows reported and expected hours side by side.
+- Illinois also has the highest expected figure of any state (4.69, against 4.22 in Kentucky, the next highest), so part of its gap reflects a high benchmark and not only low staffing. Reported and expected hours for every state are in `exports/state_summary.csv`.
 
 ### For-profit homes are the only ownership group below expected staffing on average
 
@@ -72,8 +72,8 @@ The two are joined on the CMS Certification Number (`PROVNUM` in PBJ, `CMS Certi
 - **Unmatched facilities.** 94 facilities in PBJ are not in Provider Information (likely closures or changed IDs). They are included in the day-of-week analysis and excluded from the gap and ownership analyses. 99 facilities in Provider Information have no PBJ data and are blank in the weekday/weekend views.
 - **Missing staffing data.** 402 facilities (2.7%) have no reported staffing hours in Provider Information and are excluded from the gap analysis. Turnover is available for 10,025 for-profit, 806 government and 2,566 non-profit facilities.
 - **Guam** (one facility, no PBJ data) is excluded from state-level views.
-- **"Expected" is modeled.** It comes from CMS's case-mix adjustment, and it is higher for for-profit homes (3.93) than for the other groups (about 3.6), which makes their gap look larger. Reported hours are shown alongside it for that reason.
-- **Extreme values are kept.** A few specialty or hospital-based units report staffing more than 5 hours per resident above expected (the maximum is 13.1). As a check, excluding facilities beyond that cutoff changes Alaska's gap by 0.28 hours and no other state's by more than 0.11, and the states with the largest shortfalls are unaffected. The 5-hour cutoff is a test, not a cleaning rule.
+- **"Expected" is modeled.** It comes from CMS's case-mix adjustment, and it is higher for for-profit homes (3.93) than for the other groups (about 3.6), which makes their gap look larger. Reported hours are shown next to it in the table above for that reason.
+- **Extreme values are kept.** A few specialty or hospital-based units report staffing more than 5 hours per resident above expected (the maximum is 13.1). As a check, excluding facilities beyond that cutoff changes Alaska's gap by 0.28 hours and no other state's by more than 0.11, and the states with the largest shortfalls are unaffected. The same check on the ownership groups leaves the finding intact: gaps become -0.31 (for-profit), +0.50 (government) and +0.53 (non-profit). The 5-hour cutoff is a test, not a cleaning rule.
 - **Averages differ in weighting.** Staffing figures are weighted by residents. Turnover is a simple average across facilities.
 - **Small states.** State figures for states with few facilities can swing on a single home.
 - **Descriptive only.** This analysis shows where and when staffing is lower, not why.

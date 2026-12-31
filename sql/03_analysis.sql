@@ -187,3 +187,21 @@ FROM base
 GROUP BY state
 HAVING n_extreme > 0
 ORDER BY ABS(gap_all - gap_without) DESC;
+
+-- Spread of weekend drops across states. Result: 12.0% (FL) to 22.2% (PR); smallest FL 12.0, CA 12.3, ME 12.6;
+-- largest PR 22.2, MS 21.3, AL 21.1.
+SELECT 'smallest' AS which, state, weekend_drop_pct
+FROM (SELECT state, weekend_drop_pct FROM state_summary ORDER BY weekend_drop_pct ASC LIMIT 3)
+UNION ALL
+SELECT 'largest', state, weekend_drop_pct
+FROM (SELECT state, weekend_drop_pct FROM state_summary ORDER BY weekend_drop_pct DESC LIMIT 3);
+
+-- Do extreme-gap facilities change the ownership picture? Same 5-hour cutoff as the state check above.
+-- Result: gap with / without extremes: For-profit -0.31 / -0.31, Government 0.57 / 0.50, Non-profit 0.54 / 0.53.
+SELECT ownership,
+       ROUND(SUM(gap_hprd * residents) / SUM(residents), 2) AS gap_all,
+       ROUND(SUM(CASE WHEN ABS(gap_hprd) <= 5 THEN gap_hprd * residents END)
+           / SUM(CASE WHEN ABS(gap_hprd) <= 5 THEN residents END), 2) AS gap_without_extremes
+FROM facility_summary
+WHERE gap_hprd IS NOT NULL AND residents IS NOT NULL AND ownership IS NOT NULL
+GROUP BY ownership;
